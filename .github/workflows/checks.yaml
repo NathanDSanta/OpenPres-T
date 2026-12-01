@@ -36,9 +36,9 @@ jobs:
         run: ./gradlew --no-daemon lintDebug testDebugUnitTest
 
       # A test build to install on a phone or the emulator (debug-signed: uninstall a released
-      # app first). The version says which commit it is.
+      # app first). Version 0.0.0, a build by hand: it doesn't look for updates.
       - name: Test APK
-        run: ./gradlew --no-daemon assembleDebug -PversionName="0.0.0-${GITHUB_SHA::7}"
+        run: ./gradlew --no-daemon assembleDebug -PversionName="0.0.0"
 
       - uses: actions/upload-artifact@v4
         with:
