@@ -38,7 +38,7 @@ jobs:
       # A test build to install on a phone or the emulator (debug-signed: uninstall a released
       # app first). Version 0.0.0, a build by hand: it doesn't look for updates.
       - name: Test APK
-        run: ./gradlew --no-daemon assembleDebug -PversionName="0.0.0"
+        run: ./gradlew --no-daemon assembleDebug -PversionName="0.0.0" -PversionCode=1
 
       - uses: actions/upload-artifact@v4
         with:
