@@ -17,10 +17,14 @@ import com.nathandsanta.openpres.translation.Ui.dp
 
 /**
  * A server's translation tracks: tap one to listen. It keeps playing with the screen off and
- * from the notification; the phone's volume buttons set the volume.
+ * from the notification; the phone's volume buttons set the volume. When the server can't be
+ * reached, it's looked for on the network: if its address changed, it moves there.
  */
 class ListenActivity : Activity() {
     private lateinit var address: String
+    private var serverId: String? = null
+    private var discovery: Discovery? = null
+    private lateinit var heading: TextView
     private lateinit var list: LinearLayout
     private lateinit var info: TextView
     private lateinit var state: TextView
@@ -33,6 +37,7 @@ class ListenActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         address = intent.getStringExtra(EXTRA_ADDRESS) ?: return finish()
+        serverId = intent.getStringExtra(EXTRA_ID)?.takeIf { it.isNotEmpty() }
         volumeControlStream = AudioManager.STREAM_MUSIC
 
         val content = LinearLayout(this).apply {
@@ -40,7 +45,8 @@ class ListenActivity : Activity() {
             setPadding(dp(24), dp(32), dp(24), dp(24))
         }
         content.addView(Ui.text(this, getString(R.string.app_name), 26f, bold = true))
-        content.addView(Ui.text(this, address.removePrefix("http://"), 14f, Ui.MUTED).apply { setPadding(0, dp(4), 0, dp(20)) })
+        heading = Ui.text(this, address.removePrefix("http://"), 14f, Ui.MUTED).apply { setPadding(0, dp(4), 0, dp(20)) }
+        content.addView(heading)
         state = Ui.text(this, "", 16f, Ui.TEXT).apply { setPadding(0, 0, 0, dp(16)) }
         content.addView(state)
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -73,6 +79,8 @@ class ListenActivity : Activity() {
 
     override fun onPause() {
         visible = false
+        discovery?.stop()
+        discovery = null
         main.removeCallbacksAndMessages(null)
         Updates.paused(this)
         super.onPause()
@@ -88,11 +96,31 @@ class ListenActivity : Activity() {
                     problem = ""
                 }.onFailure {
                     problem = getString(R.string.cant_reach, address.removePrefix("http://"), it.message ?: it.javaClass.simpleName)
+                    lookForServer()
                 }
                 show()
                 if (visible) main.postDelayed({ refresh() }, 5_000)
             }
         }.start()
+    }
+
+    /** The server, on the network: when it answers at another address now, that's used. */
+    private fun lookForServer() {
+        val id = serverId ?: return
+        if (discovery != null || !visible) return
+        discovery = Discovery(this) { servers ->
+            val moved = servers.firstOrNull { it.id == id && it.address != address } ?: return@Discovery
+            val old = address
+            address = moved.address
+            heading.text = address.removePrefix("http://")
+            getSharedPreferences("openpres", MODE_PRIVATE).edit().putString(MainActivity.LAST_SERVER, address).apply()
+            // Listening to it at the old address: go on at the new one.
+            val status = ListenService.status
+            if (status.listening && status.language != null && ListenService.server == old) {
+                ListenService.start(this, address, Track(status.language, status.name ?: status.language, true))
+            }
+            refresh()
+        }.also { it.start() }
     }
 
     /** What the player is doing, twice a second. */
@@ -143,5 +171,6 @@ class ListenActivity : Activity() {
 
     companion object {
         const val EXTRA_ADDRESS = "address"
+        const val EXTRA_ID = "id"
     }
 }

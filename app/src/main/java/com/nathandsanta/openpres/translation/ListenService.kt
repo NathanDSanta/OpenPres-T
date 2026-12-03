@@ -50,6 +50,7 @@ class ListenService : Service() {
         // Another track (or server): the old one stops first.
         stopPlaying()
         running = true
+        Companion.server = server
         status = Status(true, language, name, getString(R.string.connecting))
         thread = Thread({ play(server, language, name) }, "openpres-listen").apply { start() }
         return START_NOT_STICKY
@@ -60,6 +61,7 @@ class ListenService : Service() {
         wifiLock?.release()
         wakeLock?.release()
         status = Status(false, null, null, "")
+        Companion.server = null
         super.onDestroy()
     }
 
@@ -210,6 +212,11 @@ class ListenService : Service() {
         /** Read by the screen while it's open. */
         @Volatile
         var status = Status(false, null, null, "")
+            private set
+
+        /** The server it plays from. */
+        @Volatile
+        var server: String? = null
             private set
 
         fun start(context: Context, server: String, track: Track) {

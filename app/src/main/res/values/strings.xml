@@ -6,6 +6,7 @@
     <string name="address_label">Or type its address</string>
     <string name="address_hint">192.168.1.20</string>
     <string name="connect">Connect</string>
+    <string name="ipv6_address">OpenPres servers use IPv4 addresses, like 192.168.1.20.</string>
     <string name="not_an_address">That isn\'t an address. Try something like 192.168.1.20 or studio-pc:8787.</string>
     <string name="server_note">The phone has to be on the same Wi-Fi as the server.</string>
     <string name="cant_reach">Can\'t reach the OpenPres server at %1$s (%2$s).</string>
