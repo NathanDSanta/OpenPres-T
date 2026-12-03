@@ -4,11 +4,12 @@ plugins {
 }
 
 // Releases pass their version: -PversionName="0.8.0" (or "0.8.0.2 beta") -PversionCode=80000
-// (X·1000000 + Y·10000 + Z·100 + the beta's number: docs/RELEASING.md). A build by hand is 0.1.0.
-val appVersion = (findProperty("versionName") as String?) ?: "0.1.0"
+// (X·1000000 + Y·10000 + Z·100 + the beta's number: docs/RELEASING.md). A build by hand is 0.0.0
+// (not 0.1.0: that's a real release, which has to look for updates).
+val appVersion = (findProperty("versionName") as String?) ?: "0.0.0"
 val versionParts = (Regex("""\d+""").findAll(appVersion).map { it.value.toInt() }.toList() + listOf(0, 0, 0, 0)).take(4)
 val appVersionCode = (findProperty("versionCode") as String?)?.toInt()
-    ?: (versionParts[0] * 1_000_000 + versionParts[1] * 10_000 + versionParts[2] * 100 + versionParts[3])
+    ?: (versionParts[0] * 1_000_000 + versionParts[1] * 10_000 + versionParts[2] * 100 + versionParts[3]).coerceAtLeast(1)
 
 android {
     namespace = "com.nathandsanta.openpres.translation"
