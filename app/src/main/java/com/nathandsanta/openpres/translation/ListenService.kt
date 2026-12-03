@@ -115,21 +115,16 @@ class ListenService : Service() {
             try {
                 track.play()
                 status = Status(true, language, name, getString(R.string.listening_to, name))
-                val catchup = Catchup(format)
+                val pending = Pending(format)
                 val buffer = ByteArray(8_192)
-                var carry = 0
                 c.inputStream.use { input ->
                     while (running) {
-                        val n = input.read(buffer, carry, buffer.size - carry)
+                        val n = input.read(buffer)
                         if (n < 0) break
-                        // Whole frames only; a frame split between reads waits for the rest.
-                        val total = carry + n
-                        val whole = total - total % format.frameBytes
-                        if (whole > 0 && catchup.keep(whole, track.playbackHeadPosition.toLong() and 0xFFFFFFFFL)) {
-                            track.write(buffer, 0, whole)
-                        }
-                        carry = total - whole
-                        if (carry > 0) System.arraycopy(buffer, whole, buffer, 0, carry)
+                        pending.add(buffer, n)
+                        // Never waits for the player: what it can't take yet waits in `pending`.
+                        val error = pending.feed { bytes, offset, length -> track.write(bytes, offset, length, AudioTrack.WRITE_NON_BLOCKING) }
+                        if (error < 0) throw IOException("the player failed ($error)")
                     }
                 }
                 // The server ended it: the track went off or moved to another bus.
@@ -147,7 +142,8 @@ class ListenService : Service() {
     private fun player(format: PcmFormat): AudioTrack {
         val channels = if (format.channels == 1) AudioFormat.CHANNEL_OUT_MONO else AudioFormat.CHANNEL_OUT_STEREO
         val minimum = AudioTrack.getMinBufferSize(format.rate, channels, AudioFormat.ENCODING_PCM_16BIT)
-        // About 0.5 s: room for Wi-Fi hiccups without adding much delay.
+        // About 0.5 s: room for Wi-Fi hiccups without adding much delay. Android starts playing
+        // once it's full, so it's also how long the sound takes to start.
         val size = maxOf(minimum, format.rate * format.frameBytes / 2)
         return AudioTrack.Builder()
             .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
