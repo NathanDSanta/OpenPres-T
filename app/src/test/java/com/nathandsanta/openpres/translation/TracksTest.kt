@@ -9,9 +9,13 @@ class TracksTest {
         val json = """{"tracks": [
             {"language": "es", "name": "Español", "live": true, "captions": false},
             {"language": "ro", "live": false},
-            {"name": "no language"}
+            {"name": "no language"},
+            {"id": "es-2", "language": "es-2", "lang": "es", "name": "Español (2)", "live": true}
         ]}"""
-        assertEquals(listOf(Track("es", "Español", true), Track("ro", "ro", false)), Tracks.parse(json))
+        assertEquals(
+            listOf(Track("es", "Español", true), Track("ro", "ro", false), Track("es-2", "Español (2)", true, "es")),
+            Tracks.parse(json),
+        )
         assertEquals(emptyList<Track>(), Tracks.parse("{}"))
     }
 

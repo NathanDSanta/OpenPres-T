@@ -16,18 +16,23 @@ import android.widget.TextView
 import com.nathandsanta.openpres.translation.Ui.dp
 
 /**
- * A server's translation tracks: tap one to listen. It keeps playing with the screen off and
- * from the notification; the phone's volume buttons set the volume. When the server can't be
- * reached, it's looked for on the network: if its address changed, it moves there.
+ * A server's translation channels, like a music app: the one playing on top, with a big Stop,
+ * and the channels that are on in a list below; tap one to listen. It keeps playing with the
+ * screen off and from the notification; the phone's volume buttons set the volume. When the
+ * server can't be reached, it's looked for on the network: if its address changed, it moves
+ * there.
  */
 class ListenActivity : Activity() {
     private lateinit var address: String
     private var serverId: String? = null
+    private var serverName: String? = null
     private var discovery: Discovery? = null
-    private lateinit var heading: TextView
+    private lateinit var title: TextView
+    private lateinit var subtitle: TextView
+    private lateinit var player: LinearLayout
+    private lateinit var channels: TextView
     private lateinit var list: LinearLayout
     private lateinit var info: TextView
-    private lateinit var state: TextView
     private val main = Handler(Looper.getMainLooper())
     private var tracks: List<Track> = emptyList()
     private var problem = ""
@@ -40,33 +45,48 @@ class ListenActivity : Activity() {
         serverId = intent.getStringExtra(EXTRA_ID)?.takeIf { it.isNotEmpty() }
         volumeControlStream = AudioManager.STREAM_MUSIC
 
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(32), dp(24), dp(24))
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val change = Ui.text(this, getString(R.string.other_server), 14f, Ui.ACCENT, bold = true).apply {
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            Ui.touchable(this, Ui.rounded(context, Ui.CARD, radius = 20))
+            setOnClickListener {
+                ListenService.stop(this@ListenActivity)
+                finish()
+            }
         }
-        content.addView(Ui.text(this, getString(R.string.app_name), 26f, bold = true))
-        heading = Ui.text(this, address.removePrefix("http://"), 14f, Ui.MUTED).apply { setPadding(0, dp(4), 0, dp(20)) }
-        content.addView(heading)
-        state = Ui.text(this, "", 16f, Ui.TEXT).apply { setPadding(0, 0, 0, dp(16)) }
-        content.addView(state)
+        val bar = Ui.appBar(this, getString(R.string.app_name), address.removePrefix("http://"), change)
+        title = bar.findViewWithTag("title")
+        subtitle = bar.findViewWithTag("subtitle")
+        content.addView(bar)
+        player = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            visibility = View.GONE
+        }
+        content.addView(player, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            setMargins(dp(16), dp(16), dp(16), 0)
+        })
+        channels = Ui.section(this, getString(R.string.channels))
+        content.addView(channels)
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(list)
-        info = Ui.text(this, getString(R.string.looking_for_tracks), 14f, Ui.MUTED).apply { setPadding(0, dp(8), 0, dp(8)) }
+        info = Ui.text(this, getString(R.string.looking_for_tracks), 15f, Ui.MUTED).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(32), dp(48), dp(32), dp(48))
+        }
         content.addView(info)
-        content.addView(Ui.text(this, getString(R.string.volume_note), 13f, Ui.MUTED).apply { setPadding(0, dp(24), 0, dp(16)) })
-        content.addView(
-            Ui.button(this, getString(R.string.other_server)) {
-                ListenService.stop(this)
-                finish()
-            },
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT),
-        )
+        content.addView(Ui.text(this, getString(R.string.volume_note), 13f, Ui.MUTED).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(32), dp(8), dp(32), dp(32))
+        })
 
         setContentView(ScrollView(this).apply {
             setBackgroundColor(Ui.BACKGROUND)
             isFillViewport = true
             addView(content)
         })
+        window.statusBarColor = Ui.SURFACE
+        window.navigationBarColor = Ui.BACKGROUND
     }
 
     override fun onResume() {
@@ -86,10 +106,13 @@ class ListenActivity : Activity() {
         super.onPause()
     }
 
-    /** Asks the server for its tracks now, then every few seconds while the screen is open. */
+    /** Asks the server for its channels now, then every few seconds while the screen is open. */
     private fun refresh() {
+        val server = address
+        val askName = serverName == null
         Thread {
-            val result = runCatching { Tracks.fetch(address) }
+            val result = runCatching { Tracks.fetch(server) }
+            val name = if (askName && result.isSuccess) Tracks.serverName(server) else null
             main.post {
                 result.onSuccess {
                     tracks = it
@@ -97,6 +120,10 @@ class ListenActivity : Activity() {
                 }.onFailure {
                     problem = getString(R.string.cant_reach, address.removePrefix("http://"), it.message ?: it.javaClass.simpleName)
                     lookForServer()
+                }
+                if (name != null) {
+                    serverName = name
+                    title.text = name
                 }
                 show()
                 if (visible) main.postDelayed({ refresh() }, 5_000)
@@ -112,7 +139,7 @@ class ListenActivity : Activity() {
             val moved = servers.firstOrNull { it.id == id && it.address != address } ?: return@Discovery
             val old = address
             address = moved.address
-            heading.text = address.removePrefix("http://")
+            subtitle.text = address.removePrefix("http://")
             getSharedPreferences("openpres", MODE_PRIVATE).edit().putString(MainActivity.LAST_SERVER, address).apply()
             // Listening to it at the old address: go on at the new one.
             val status = ListenService.status
@@ -133,23 +160,31 @@ class ListenActivity : Activity() {
     private fun show() {
         val status = ListenService.status
         shown = status
-        state.text = if (status.listening) status.message else ""
-        state.visibility = if (status.listening) View.VISIBLE else View.GONE
-        list.removeAllViews()
         val live = tracks.filter { it.live }
-        for (track in live) {
-            val playing = status.listening && status.language == track.language
+        val playing = live.firstOrNull { status.listening && status.language == it.language }
+            ?: if (status.listening && status.language != null) Track(status.language, status.name ?: status.language, false) else null
+        showPlayer(playing, status)
+
+        list.removeAllViews()
+        for ((i, track) in live.withIndex()) {
+            val now = status.listening && status.language == track.language
+            val trailing: View = if (now) {
+                LiveBars(this).apply {
+                    this.playing = true
+                    layoutParams = LinearLayout.LayoutParams(dp(22), dp(20)).apply { marginEnd = dp(12) }
+                }
+            } else {
+                Ui.roundButton(this, R.drawable.ic_play, 44, filled = false, getString(R.string.listen_to, track.name)) { listen(track) }
+            }
+            val detail = getString(if (now) R.string.playing_now else R.string.tap_to_listen)
+            if (i > 0) list.addView(Ui.divider(this, indent = 84))
             list.addView(
-                Ui.button(this, if (playing) getString(R.string.stop_track, track.name) else getString(R.string.listen_to, track.name), primary = !playing) {
-                    if (playing) ListenService.stop(this) else listen(track)
-                }.apply {
-                    textSize = 20f
-                    minHeight = dp(72)
-                    gravity = Gravity.CENTER
+                Ui.listRow(this, Ui.avatar(this, Ui.initials(track.lang, track.name), 48, live = true), track.name, detail, trailing) {
+                    if (!now) listen(track)
                 },
-                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) },
             )
         }
+        channels.visibility = if (live.isEmpty()) View.GONE else View.VISIBLE
         info.text = when {
             problem.isNotEmpty() -> problem
             live.isEmpty() && tracks.isNotEmpty() -> getString(R.string.no_translation_now)
@@ -158,6 +193,43 @@ class ListenActivity : Activity() {
         }
         info.setTextColor(if (problem.isNotEmpty()) Ui.ERROR else Ui.MUTED)
         info.visibility = if (info.text.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    /** The channel playing, like a music app's player: its picture, its name, how it's going and Stop. */
+    private fun showPlayer(track: Track?, status: ListenService.Status) {
+        player.removeAllViews()
+        if (track == null) {
+            player.visibility = View.GONE
+            return
+        }
+        player.visibility = View.VISIBLE
+        player.background = Ui.rounded(this, Ui.CARD, radius = 20)
+        player.setPadding(dp(20), dp(24), dp(20), dp(24))
+        val heard = status.message == getString(R.string.listening_to, track.name)
+        player.addView(Ui.avatar(this, Ui.initials(track.lang, track.name), 96, live = heard, behind = Ui.CARD))
+        player.addView(Ui.text(this, track.name, 24f, bold = true).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(14), 0, dp(6))
+        })
+        val state = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        if (heard) {
+            state.addView(Ui.pill(this, getString(R.string.live), Ui.LIVE))
+            state.addView(LiveBars(this).apply {
+                playing = true
+                layoutParams = LinearLayout.LayoutParams(dp(18), dp(14)).apply { marginStart = dp(10) }
+            })
+        } else {
+            state.addView(Ui.text(this, status.message, 14f, Ui.MUTED).apply { gravity = Gravity.CENTER })
+        }
+        player.addView(state)
+        player.addView(
+            Ui.roundButton(this, R.drawable.ic_stop, 72, filled = true, getString(R.string.stop_track, track.name)) { ListenService.stop(this) }.apply {
+                layoutParams = LinearLayout.LayoutParams(dp(72), dp(72)).apply { topMargin = dp(20) }
+            },
+        )
     }
 
     private fun listen(track: Track) {
