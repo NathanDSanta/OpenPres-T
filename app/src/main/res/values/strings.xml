@@ -19,6 +19,11 @@
     <string name="tap_to_listen">Tap to listen</string>
     <string name="playing_now">Playing now</string>
     <string name="live">LIVE</string>
+    <string name="voice_and_text">Voice and text</string>
+    <string name="live_text">Live text</string>
+    <string name="text_waiting">The words appear here as they\'re spoken.</string>
+    <string name="smaller_text">Smaller text</string>
+    <string name="larger_text">Larger text</string>
     <string name="listen_to">Listen: %1$s</string>
     <string name="stop_track">Stop %1$s</string>
     <string name="listening_to">Listening: %1$s</string>
