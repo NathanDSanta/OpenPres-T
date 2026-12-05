@@ -1,0 +1,9 @@
+standin: Main hall on port 8787
+standin: "GET /api/translation/tracks HTTP/1.1" 200 -
+standin: "GET /api/translation/tracks HTTP/1.1" 200 -
+standin: "GET /api/translation/tracks HTTP/1.1" 200 -
+standin: "GET /api/translation/tracks HTTP/1.1" 200 -
+standin: "GET /api/translation/tracks HTTP/1.1" 200 -
+standin: "GET /api/translation/tracks/es/listen?rate=24000&mono=1 HTTP/1.1" 200 -
+standin: "GET /api/translation/tracks HTTP/1.1" 200 -
+standin: "GET /api/translation/tracks HTTP/1.1" 200 -
