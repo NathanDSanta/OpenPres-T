@@ -8,9 +8,9 @@ import java.net.URLEncoder
 /**
  * A translation channel the server offers: `live` while phones can listen to it. `language` is
  * the key to listen with; `lang` its language code (empty for another language, or a server
- * that doesn't say).
+ * that doesn't say); `captions` says it has live text (what the interpreter says, written).
  */
-data class Track(val language: String, val name: String, val live: Boolean, val lang: String = "")
+data class Track(val language: String, val name: String, val live: Boolean, val lang: String = "", val captions: Boolean = false)
 
 /** The server's translation tracks (/api/translation/tracks: no login needed). */
 object Tracks {
@@ -18,13 +18,19 @@ object Tracks {
         val list = JSONObject(json).optJSONArray("tracks") ?: return emptyList()
         return (0 until list.length())
             .map { list.getJSONObject(it) }
-            .map { Track(it.optString("language"), it.optString("name").ifEmpty { it.optString("language") }, it.optBoolean("live"), it.optString("lang")) }
+            .map {
+                Track(it.optString("language"), it.optString("name").ifEmpty { it.optString("language") }, it.optBoolean("live"), it.optString("lang"), it.optBoolean("captions"))
+            }
             .filter { it.language.isNotEmpty() }
     }
 
     /** Speech: 24 kHz mono, a quarter of what music would need on the Wi-Fi. */
     fun listenUrl(server: String, language: String): String =
         "$server/api/translation/tracks/${URLEncoder.encode(language, "UTF-8")}/listen?rate=24000&mono=1"
+
+    /** A channel's live text: a line of JSON per change (see LiveText). */
+    fun textUrl(server: String, language: String): String =
+        "$server/api/translation/tracks/${URLEncoder.encode(language, "UTF-8")}/text"
 
     /** The server's name, as its managers show it (on a background thread); null if it doesn't say. */
     fun serverName(server: String): String? = runCatching {

@@ -19,6 +19,11 @@
     <string name="tap_to_listen">Toca para escuchar</string>
     <string name="playing_now">Sonando ahora</string>
     <string name="live">EN VIVO</string>
+    <string name="voice_and_text">Voz y texto</string>
+    <string name="live_text">Texto en vivo</string>
+    <string name="text_waiting">Las palabras aparecen aquí a medida que se dicen.</string>
+    <string name="smaller_text">Texto más pequeño</string>
+    <string name="larger_text">Texto más grande</string>
     <string name="listen_to">Escuchar: %1$s</string>
     <string name="stop_track">Parar %1$s</string>
     <string name="listening_to">Escuchando: %1$s</string>

@@ -8,6 +8,9 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
@@ -16,8 +19,9 @@ import android.widget.TextView
 import com.nathandsanta.openpres.translation.Ui.dp
 
 /**
- * A server's translation channels, like a music app: the one playing on top, with a big Stop,
- * and the channels that are on in a list below; tap one to listen. It keeps playing with the
+ * A server's translation channels, like a music app: the one playing on top, with a big Stop
+ * (and its live text under it, like lyrics, when the channel has it), and the channels that are
+ * on in a list below; tap one to listen. It keeps playing with the
  * screen off and from the notification; the phone's volume buttons set the volume. When the
  * server can't be reached, it's looked for on the network: if its address changed, it moves
  * there.
@@ -30,6 +34,11 @@ class ListenActivity : Activity() {
     private lateinit var title: TextView
     private lateinit var subtitle: TextView
     private lateinit var player: LinearLayout
+    private lateinit var textCard: LinearLayout
+    private lateinit var textBody: TextView
+    private var liveText: LiveText? = null
+    private var transcript = Transcript()
+    private val prefs by lazy { getSharedPreferences("openpres", MODE_PRIVATE) }
     private lateinit var channels: TextView
     private lateinit var list: LinearLayout
     private lateinit var info: TextView
@@ -66,6 +75,10 @@ class ListenActivity : Activity() {
         content.addView(player, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             setMargins(dp(16), dp(16), dp(16), 0)
         })
+        textCard = textCard()
+        content.addView(textCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            setMargins(dp(16), dp(12), dp(16), 0)
+        })
         channels = Ui.section(this, getString(R.string.channels))
         content.addView(channels)
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -101,6 +114,7 @@ class ListenActivity : Activity() {
         visible = false
         discovery?.stop()
         discovery = null
+        follow(null)
         main.removeCallbacksAndMessages(null)
         Updates.paused(this)
         super.onPause()
@@ -164,6 +178,7 @@ class ListenActivity : Activity() {
         val playing = live.firstOrNull { status.listening && status.language == it.language }
             ?: if (status.listening && status.language != null) Track(status.language, status.name ?: status.language, false) else null
         showPlayer(playing, status)
+        follow(playing?.takeIf { it.captions })
 
         list.removeAllViews()
         for ((i, track) in live.withIndex()) {
@@ -176,7 +191,10 @@ class ListenActivity : Activity() {
             } else {
                 Ui.roundButton(this, R.drawable.ic_play, 44, filled = false, getString(R.string.listen_to, track.name)) { listen(track) }
             }
-            val detail = getString(if (now) R.string.playing_now else R.string.tap_to_listen)
+            val detail = listOfNotNull(
+                getString(R.string.voice_and_text).takeIf { track.captions },
+                getString(if (now) R.string.playing_now else R.string.tap_to_listen),
+            ).joinToString(" · ")
             if (i > 0) list.addView(Ui.divider(this, indent = 84))
             list.addView(
                 Ui.listRow(this, Ui.avatar(this, Ui.initials(track.lang, track.name), 48, live = true), track.name, detail, trailing) {
@@ -206,7 +224,8 @@ class ListenActivity : Activity() {
         player.background = Ui.rounded(this, Ui.CARD, radius = 20)
         player.setPadding(dp(20), dp(24), dp(20), dp(24))
         val heard = status.message == getString(R.string.listening_to, track.name)
-        player.addView(Ui.avatar(this, Ui.initials(track.lang, track.name), 96, live = heard, behind = Ui.CARD))
+        // Smaller when the text comes under it.
+        player.addView(Ui.avatar(this, Ui.initials(track.lang, track.name), if (track.captions) 72 else 96, live = heard, behind = Ui.CARD))
         player.addView(Ui.text(this, track.name, 24f, bold = true).apply {
             gravity = Gravity.CENTER
             setPadding(0, dp(14), 0, dp(6))
@@ -232,6 +251,79 @@ class ListenActivity : Activity() {
         )
     }
 
+    /** The live text's card: a title, smaller and larger text, and the words. */
+    private fun textCard(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        visibility = View.GONE
+        background = Ui.rounded(context, Ui.CARD, radius = 20)
+        setPadding(dp(20), dp(14), dp(12), dp(20))
+        val head = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(Ui.text(context, getString(R.string.live_text), 13f, Ui.MUTED, bold = true), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(sizeButton("A−", getString(R.string.smaller_text), -2))
+            addView(sizeButton("A+", getString(R.string.larger_text), 2))
+        }
+        addView(head)
+        textBody = Ui.text(context, "", textSize(), Ui.TEXT).apply {
+            setPadding(0, dp(8), dp(8), 0)
+            setLineSpacing(0f, 1.2f)
+        }
+        addView(textBody)
+    }
+
+    private fun sizeButton(label: String, description: String, by: Int): TextView = Ui.text(this, label, 16f, Ui.TEXT, bold = true).apply {
+        gravity = Gravity.CENTER
+        contentDescription = description
+        background = Ui.oval(Ui.SURFACE)
+        Ui.touchable(this, Ui.oval(Ui.SURFACE))
+        layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginStart = dp(6) }
+        setOnClickListener {
+            val size = (textSize() + by).coerceIn(MIN_TEXT, MAX_TEXT)
+            prefs.edit().putFloat(TEXT_SIZE, size).apply()
+            textBody.textSize = size
+        }
+    }
+
+    private fun textSize(): Float = prefs.getFloat(TEXT_SIZE, DEFAULT_TEXT)
+
+    /** Follows the live text of the channel playing (none: stops following). */
+    private fun follow(track: Track?) {
+        val wanted = track?.let { "$address ${it.language}" }
+        if (liveText?.follows == wanted && wanted != null) return
+        liveText?.stop()
+        liveText = null
+        transcript = Transcript()
+        if (track == null || !visible) {
+            textCard.visibility = View.GONE
+            return
+        }
+        textCard.visibility = View.VISIBLE
+        showText()
+        liveText = LiveText(address, track.language) {
+            transcript = it
+            showText()
+        }
+    }
+
+    /** The last lines, faded, and the one being spoken, with its newest words lighter. */
+    private fun showText() {
+        val text = SpannableStringBuilder()
+        val earlier = transcript.lines.takeLast(EARLIER_LINES)
+        for (line in earlier) {
+            if (text.isNotEmpty()) text.append("\n")
+            text.append(line, ForegroundColorSpan(Ui.MUTED), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        if (transcript.current.isNotEmpty()) {
+            if (text.isNotEmpty()) text.append("\n")
+            val words = if (transcript.text.isEmpty()) transcript.partial.trimStart() else transcript.partial
+            text.append(transcript.text.trimStart())
+            text.append(words, ForegroundColorSpan(Ui.TEXT and 0x00FFFFFF or (0x99 shl 24)), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        if (text.isEmpty()) text.append(getString(R.string.text_waiting), ForegroundColorSpan(Ui.MUTED), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        textBody.text = text
+    }
+
     private fun listen(track: Track) {
         // Android 13+: the notification (with its Stop button) needs permission; playing doesn't.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -244,5 +336,11 @@ class ListenActivity : Activity() {
     companion object {
         const val EXTRA_ADDRESS = "address"
         const val EXTRA_ID = "id"
+        private const val TEXT_SIZE = "textSize"
+        private const val DEFAULT_TEXT = 22f
+        private const val MIN_TEXT = 16f
+        private const val MAX_TEXT = 36f
+        /** Finished lines shown above the one being spoken. */
+        private const val EARLIER_LINES = 3
     }
 }
