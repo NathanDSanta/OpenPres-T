@@ -3,6 +3,7 @@
     <string name="app_name">OpenPres Translation</string>
     <string name="choose_server">Choose the church\'s OpenPres server.</string>
     <string name="looking">Looking for OpenPres servers on the network…</string>
+    <string name="on_this_wifi">On this Wi-Fi</string>
     <string name="address_label">Or type its address</string>
     <string name="address_hint">192.168.1.20</string>
     <string name="connect">Connect</string>
@@ -14,6 +15,10 @@
     <string name="looking_for_tracks">Asking the server for its translations…</string>
     <string name="no_translation_now">No translation right now. It appears here when it starts.</string>
     <string name="no_tracks">This server has no translations.</string>
+    <string name="channels">Channels</string>
+    <string name="tap_to_listen">Tap to listen</string>
+    <string name="playing_now">Playing now</string>
+    <string name="live">LIVE</string>
     <string name="listen_to">Listen: %1$s</string>
     <string name="stop_track">Stop %1$s</string>
     <string name="listening_to">Listening: %1$s</string>

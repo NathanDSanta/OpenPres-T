@@ -3,6 +3,7 @@ package com.nathandsanta.openpres.translation
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -11,7 +12,9 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import com.nathandsanta.openpres.translation.Ui.dp
@@ -25,7 +28,7 @@ import com.nathandsanta.openpres.translation.Ui.dp
 class MainActivity : Activity() {
     private lateinit var discovery: Discovery
     private lateinit var list: LinearLayout
-    private lateinit var empty: TextView
+    private lateinit var empty: LinearLayout
     private lateinit var error: TextView
     private val prefs by lazy { getSharedPreferences("openpres", Context.MODE_PRIVATE) }
     private val main = Handler(Looper.getMainLooper())
@@ -61,29 +64,35 @@ class MainActivity : Activity() {
             }
         }
 
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(32), dp(24), dp(24))
-        }
-        content.addView(Ui.text(this, getString(R.string.app_name), 26f, bold = true))
-        content.addView(
-            Ui.text(this, getString(R.string.choose_server), 15f, Ui.MUTED).apply { setPadding(0, dp(4), 0, dp(20)) },
-        )
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(Ui.appBar(this, getString(R.string.app_name), getString(R.string.choose_server)))
+
+        // The servers found on the Wi-Fi, as a list (usually one: it opens by itself).
+        content.addView(Ui.section(this, getString(R.string.on_this_wifi)))
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(list)
-        empty = Ui.text(this, getString(R.string.looking), 14f, Ui.MUTED).apply { setPadding(0, dp(8), 0, dp(8)) }
+        empty = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(20), dp(12), dp(20), dp(12))
+            addView(
+                ProgressBar(context).apply { indeterminateTintList = ColorStateList.valueOf(Ui.ACCENT) },
+                LinearLayout.LayoutParams(dp(24), dp(24)),
+            )
+            addView(Ui.text(context, getString(R.string.looking), 14f, Ui.MUTED).apply { setPadding(dp(12), 0, 0, 0) })
+        }
         content.addView(empty)
 
         // The field and the button are as tall as each other, with room for the text at any
         // font size; the explanation goes above, so the field only holds an address.
-        content.addView(Ui.text(this, getString(R.string.address_label), 14f, Ui.MUTED).apply { setPadding(0, dp(20), 0, dp(8)) })
+        content.addView(Ui.section(this, getString(R.string.address_label)))
         val address = EditText(this).apply {
             hint = getString(R.string.address_hint)
             textSize = 16f
             setTextColor(Ui.TEXT)
             setHintTextColor(Ui.MUTED)
-            background = Ui.rounded(context, Ui.CARD, Ui.BORDER)
-            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = Ui.rounded(context, Ui.CARD, Ui.BORDER, radius = 24)
+            setPadding(dp(18), dp(12), dp(18), dp(12))
             minHeight = dp(FIELD_HEIGHT)
             isSingleLine = true
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
@@ -99,6 +108,7 @@ class MainActivity : Activity() {
         val typed = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(20), 0, dp(20), 0)
             addView(address, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             addView(
                 Ui.button(context, getString(R.string.connect), primary = true) { connect() }.apply { minHeight = dp(FIELD_HEIGHT) },
@@ -106,15 +116,17 @@ class MainActivity : Activity() {
             )
         }
         content.addView(typed)
-        error = Ui.text(this, "", 14f, Ui.ERROR).apply { setPadding(0, dp(8), 0, 0) }
+        error = Ui.text(this, "", 14f, Ui.ERROR).apply { setPadding(dp(20), dp(8), dp(20), 0) }
         content.addView(error)
-        content.addView(Ui.text(this, getString(R.string.server_note), 13f, Ui.MUTED).apply { setPadding(0, dp(24), 0, 0) })
+        content.addView(Ui.text(this, getString(R.string.server_note), 13f, Ui.MUTED).apply { setPadding(dp(20), dp(24), dp(20), dp(24)) })
 
         setContentView(ScrollView(this).apply {
             setBackgroundColor(Ui.BACKGROUND)
             isFillViewport = true
             addView(content)
         })
+        window.statusBarColor = Ui.SURFACE
+        window.navigationBarColor = Ui.BACKGROUND
         discovery = Discovery(this) { show(it) }
     }
 
@@ -140,12 +152,15 @@ class MainActivity : Activity() {
         }
         list.removeAllViews()
         empty.visibility = if (servers.isEmpty()) View.VISIBLE else View.GONE
-        for (s in servers) {
+        for ((i, s) in servers.withIndex()) {
             val detail = listOf(s.address.removePrefix("http://"), s.version.takeIf { it.isNotEmpty() }?.let { "OpenPres $it" }).filterNotNull().joinToString(" · ")
-            list.addView(
-                Ui.row(this, s.name, detail) { open(s.address, id = s.id) },
-                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) },
-            )
+            val arrow = ImageView(this).apply {
+                setImageResource(R.drawable.ic_chevron)
+                imageTintList = ColorStateList.valueOf(Ui.MUTED)
+                layoutParams = LinearLayout.LayoutParams(dp(22), dp(22))
+            }
+            if (i > 0) list.addView(Ui.divider(this, indent = 84))
+            list.addView(Ui.listRow(this, Ui.avatar(this, Ui.initials("", s.name), 48, live = false), s.name, detail, arrow) { open(s.address, id = s.id) })
         }
     }
 

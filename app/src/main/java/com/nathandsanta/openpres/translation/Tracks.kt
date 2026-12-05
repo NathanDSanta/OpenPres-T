@@ -5,8 +5,12 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-/** A language track the server offers: `live` while phones can listen to it. */
-data class Track(val language: String, val name: String, val live: Boolean)
+/**
+ * A translation channel the server offers: `live` while phones can listen to it. `language` is
+ * the key to listen with; `lang` its language code (empty for another language, or a server
+ * that doesn't say).
+ */
+data class Track(val language: String, val name: String, val live: Boolean, val lang: String = "")
 
 /** The server's translation tracks (/api/translation/tracks: no login needed). */
 object Tracks {
@@ -14,13 +18,26 @@ object Tracks {
         val list = JSONObject(json).optJSONArray("tracks") ?: return emptyList()
         return (0 until list.length())
             .map { list.getJSONObject(it) }
-            .map { Track(it.optString("language"), it.optString("name").ifEmpty { it.optString("language") }, it.optBoolean("live")) }
+            .map { Track(it.optString("language"), it.optString("name").ifEmpty { it.optString("language") }, it.optBoolean("live"), it.optString("lang")) }
             .filter { it.language.isNotEmpty() }
     }
 
     /** Speech: 24 kHz mono, a quarter of what music would need on the Wi-Fi. */
     fun listenUrl(server: String, language: String): String =
         "$server/api/translation/tracks/${URLEncoder.encode(language, "UTF-8")}/listen?rate=24000&mono=1"
+
+    /** The server's name, as its managers show it (on a background thread); null if it doesn't say. */
+    fun serverName(server: String): String? = runCatching {
+        val connection = URL("$server/api/server").openConnection() as HttpURLConnection
+        connection.connectTimeout = 5_000
+        connection.readTimeout = 5_000
+        try {
+            if (connection.responseCode != 200) return null
+            JSONObject(connection.inputStream.bufferedReader().use { it.readText() }).optString("name").ifEmpty { null }
+        } finally {
+            connection.disconnect()
+        }
+    }.getOrNull()
 
     /** Asks the server (on a background thread). Throws when it can't be reached. */
     fun fetch(server: String): List<Track> {
