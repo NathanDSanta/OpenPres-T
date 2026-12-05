@@ -15,12 +15,11 @@ import java.net.URL
 /**
  * Looks for a newer app when it opens, among this app's releases on GitHub (OpenPres-T): stable
  * ones, and betas too when the server used last follows the beta program. If there is one, the
- * screen in front offers to download it (opening the file installs it). A build by hand
- * (version 0.0.0) doesn't look.
+ * screen in front offers to download it (opening the file installs it). A debug build (one
+ * built by hand) doesn't look.
  */
 object Updates {
     private const val RELEASES = "https://api.github.com/repos/NathanDSanta/OpenPres-T/releases?per_page=30"
-    private const val TEST_BUILD = "0.0.0"
 
     /** `version` as people see it ("0.8.0.2 beta"), `tag` as on GitHub. */
     data class Release(val version: String, val url: String, val tag: String = "v$version")
@@ -32,7 +31,7 @@ object Updates {
 
     /** Once per run of the app. `server`: the address used last, to ask about the beta program. */
     fun start(server: String?) {
-        if (started || BuildConfig.VERSION_NAME == TEST_BUILD) return
+        if (started || BuildConfig.DEBUG) return
         started = true
         Thread {
             val beta = server != null && runCatching { JSONObject(get("$server/api/health", 3_000)).optBoolean("beta_program") }.getOrDefault(false)

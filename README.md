@@ -33,6 +33,10 @@ with a title like `feat: …` or `fix: …`. The checks (lint and the unit tests
 request; an APK is built only for releases. Betas and stable releases:
 [docs/RELEASING.md](docs/RELEASING.md).
 
+Screenshots for a pull request that changes the screens come from an Android 14 emulator with a
+stand-in server: run the **Screenshots** workflow on its branch and add the pictures from the
+run to the pull request (`.github/workflows/screenshots.yaml`, `scripts/screenshots/`).
+
 A release build is signed with the key in `ANDROID_KEYSTORE_FILE` (with
 `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`) when that is set:
 the release workflow takes them from the repository's secrets (`ANDROID_KEYSTORE` holds the

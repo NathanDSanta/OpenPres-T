@@ -3,6 +3,7 @@
     <string name="app_name">OpenPres Traducción</string>
     <string name="choose_server">Elige el servidor OpenPres de la iglesia.</string>
     <string name="looking">Buscando servidores OpenPres en la red…</string>
+    <string name="on_this_wifi">En esta red Wi-Fi</string>
     <string name="address_label">O escribe su dirección</string>
     <string name="address_hint">192.168.1.20</string>
     <string name="connect">Conectar</string>
@@ -14,6 +15,15 @@
     <string name="looking_for_tracks">Preguntando al servidor por sus traducciones…</string>
     <string name="no_translation_now">Ahora no hay traducción. Aparecerá aquí cuando empiece.</string>
     <string name="no_tracks">Este servidor no tiene traducciones.</string>
+    <string name="channels">Canales</string>
+    <string name="tap_to_listen">Toca para escuchar</string>
+    <string name="playing_now">Sonando ahora</string>
+    <string name="live">EN VIVO</string>
+    <string name="voice_and_text">Voz y texto</string>
+    <string name="live_text">Texto en vivo</string>
+    <string name="text_waiting">Las palabras aparecen aquí a medida que se dicen.</string>
+    <string name="smaller_text">Texto más pequeño</string>
+    <string name="larger_text">Texto más grande</string>
     <string name="listen_to">Escuchar: %1$s</string>
     <string name="stop_track">Parar %1$s</string>
     <string name="listening_to">Escuchando: %1$s</string>
